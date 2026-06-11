@@ -1,0 +1,17 @@
+.git
+.venv
+__pycache__
+*.pyc
+
+Downloaded
+Downloaded/
+data
+data/
+logs
+logs/
+
+.env
+.cookies.json
+config.yml
+hero_aweme_list.md
+*.bak-*

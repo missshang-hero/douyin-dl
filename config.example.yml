@@ -1,0 +1,83 @@
+path: ./Downloaded/
+
+music: true
+cover: true
+avatar: true
+json: true
+folderstyle: true
+author_dir: nickname_uid
+download_pinned: true
+
+mode:
+  - post
+
+number:
+  post: 0
+  like: 0
+  allmix: 0
+  mix: 0
+  music: 0
+  collect: 0
+  collectmix: 0
+
+increase:
+  post: false
+  like: false
+  allmix: false
+  mix: false
+  music: false
+
+thread: 5
+retry_times: 3
+rate_limit: 2
+proxy: ""
+
+database:
+  enabled: true
+  host: 127.0.0.1
+  port: 3306
+  user: root
+  password: ""
+  database: ""
+  charset: utf8mb4
+  pool_size: 5
+
+oss:
+  enabled: false
+  endpoint: ""
+  access_key_id: ""
+  access_key_secret: ""
+  bucket_name: ""
+  url_prefix: ""
+  prefix: ""
+  channel: 抖音
+  cleanup_local: false
+
+progress:
+  quiet_logs: true
+
+browser_fallback:
+  enabled: false
+
+transcript:
+  enabled: false
+
+comments:
+  enabled: false
+
+live:
+  max_duration_seconds: 0
+  chunk_size: 65536
+  idle_timeout_seconds: 30
+
+notifications:
+  enabled: false
+  on_success: true
+  on_failure: true
+  providers: []
+
+server:
+  max_jobs: 500
+  job_ttl_seconds: 86400
+
+cookies: {}
