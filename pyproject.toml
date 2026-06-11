@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "douyin-dl"
 version = "0.1.0"
-description = "Douyin REST downloader for bzsj manager"
+description = "Douyin local downloader with optional REST API"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.9"
@@ -23,8 +23,6 @@ classifiers = [
 dependencies = [
     "aiohttp>=3.9.0",
     "aiofiles>=23.2.1",
-    "aiomysql>=0.2.0",
-    "oss2>=2.18.0",
     "rich>=13.7.0",
     "pyyaml>=6.0.1",
     "python-dateutil>=2.8.2",

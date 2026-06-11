@@ -16,7 +16,7 @@ from control import QueueManager, RateLimiter, RetryHandler
 from core.api_client import DouyinAPIClient
 from core.metadata import extract_author_sec_uid
 from core.transcript_manager import TranscriptManager
-from storage import Database, FileManager, MetadataHandler, OssUploader
+from storage import Database, FileManager, LocalAssetStorage, MetadataHandler
 from utils.logger import progress_logger, setup_logger
 from utils.naming import (
     DEFAULT_FILE_TEMPLATE,
@@ -71,8 +71,8 @@ class BaseDownloader(ABC):
         self.queue_manager = queue_manager or QueueManager(max_workers=thread_count)
         self.progress_reporter = progress_reporter
         self.metadata_handler = MetadataHandler()
-        oss_cfg = self.config.get("oss") or {}
-        self.oss_uploader = OssUploader(oss_cfg if isinstance(oss_cfg, dict) else {})
+        storage_cfg = self.config.get("storage") or self.config.get("oss") or {}
+        self.local_storage = LocalAssetStorage(storage_cfg if isinstance(storage_cfg, dict) else {})
         self.transcript_manager = TranscriptManager(self.config, self.file_manager, self.database)
         self._local_aweme_ids: Optional[set[str]] = None
         self._aweme_id_pattern = re.compile(r"(?<!\d)(\d{15,20})(?!\d)")
@@ -165,12 +165,9 @@ class BaseDownloader(ABC):
         if in_db and in_local:
             return False
 
-        if in_db and self.oss_uploader.cleanup_local:
-            return False
-
         if in_db and not in_local:
             logger.info(
-                "Aweme %s exists in database but media file not found locally, retry download",
+                "Aweme %s exists in local index but media file not found locally, retry download",
                 aweme_id,
             )
             return True
@@ -488,12 +485,12 @@ class BaseDownloader(ABC):
         log_label = progress_label or str(aweme_id)
         log_title = (progress_title or desc or str(aweme_id)).replace("\n", " ")
         progress_logger.info(
-            "%s %s\u4e0b\u8f7d\u7ed3\u675f\uff0c\u5f00\u59cb\u4e0a\u4f20",
+            "%s %s\u4e0b\u8f7d\u7ed3\u675f\uff0c\u8bb0\u5f55\u672c\u5730\u6587\u4ef6",
             log_label,
             log_title,
         )
-        logger.info("%s %s download finished, start upload", log_label, log_title)
-        uploaded_files = await self._upload_downloaded_files(
+        logger.info("%s %s download finished, record local files", log_label, log_title)
+        local_files = await self._record_local_files(
             downloaded_files,
             save_dir=save_dir,
             author_sec_uid=author_sec_uid,
@@ -502,14 +499,19 @@ class BaseDownloader(ABC):
             title=desc,
             publish_date=publish_date,
         )
-        oss_assets = self._build_oss_assets(uploaded_files)
+        local_assets = self._build_local_assets(local_files)
         progress_logger.info(
-            "%s %s\u4e0a\u4f20\u7ed3\u675f files=%s",
+            "%s %s\u672c\u5730\u8bb0\u5f55\u5b8c\u6210 files=%s",
             log_label,
             log_title,
-            len(uploaded_files or []),
+            len(local_files or []),
         )
-        logger.info("%s %s upload finished files=%s", log_label, log_title, len(uploaded_files or []))
+        logger.info(
+            "%s %s local asset record finished files=%s",
+            log_label,
+            log_title,
+            len(local_files or []),
+        )
 
         author = aweme_data.get("author", {})
         if self.database:
@@ -528,7 +530,7 @@ class BaseDownloader(ABC):
                 # the single-write path (add_aweme reads the payload as
                 # fallback when the kwarg is None) pick it up identically.
                 "author_sec_uid": author_sec_uid,
-                "oss_assets": oss_assets,
+                "local_assets": local_assets,
             }
             # Caller may opt into batched DB writes by passing a list; we just
             # accumulate the record and let the caller commit them all at once.
@@ -537,14 +539,11 @@ class BaseDownloader(ABC):
             else:
                 await self.database.add_aweme(record)
 
-        if uploaded_files and self.oss_uploader.cleanup_local:
-            self._cleanup_local_files(save_dir, downloaded_files)
-
         self._mark_local_aweme_downloaded(aweme_id)
         logger.info("Downloaded %s: %s (%s)", media_type, desc, aweme_id)
         return True
 
-    async def _upload_downloaded_files(
+    async def _record_local_files(
         self,
         downloaded_files: List[Path],
         *,
@@ -555,10 +554,10 @@ class BaseDownloader(ABC):
         title: str,
         publish_date: str,
     ):
-        if not self.oss_uploader.enabled:
+        if not self.local_storage.enabled:
             return []
         try:
-            return await self.oss_uploader.upload_files(
+            return await self.local_storage.upload_files(
                 downloaded_files,
                 author_sec_uid=author_sec_uid,
                 author_name=author_name,
@@ -567,18 +566,18 @@ class BaseDownloader(ABC):
                 publish_date=publish_date,
             )
         except Exception as exc:
-            logger.error("OSS upload failed for aweme %s in %s: %s", aweme_id, save_dir, exc)
+            logger.error("Local asset record failed for aweme %s in %s: %s", aweme_id, save_dir, exc)
             raise
 
     @staticmethod
-    def _build_oss_assets(uploaded_files) -> Dict[str, Any]:
+    def _build_local_assets(saved_files) -> Dict[str, Any]:
         assets: Dict[str, Any] = {"files": []}
-        for item in uploaded_files or []:
+        for item in saved_files or []:
             content_type, _ = mimetypes.guess_type(str(item.local_path))
             entry = {
                 "role": item.role,
                 "object_key": item.object_key,
-                "url": item.url,
+                "local_path": item.url,
                 "file_name": item.local_path.name,
                 "content_type": content_type or "",
                 "file_size": item.local_path.stat().st_size if item.local_path.exists() else 0,

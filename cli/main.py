@@ -111,7 +111,7 @@ async def download_url(
         if progress_reporter:
             progress_reporter.advance_step(
                 "记录历史",
-                "写入数据库历史" if (result and database) else "数据库未启用，跳过",
+                "写入本地历史" if (result and database) else "本地存储未启用，跳过",
             )
         if result and database:
             safe_config = {
@@ -174,6 +174,8 @@ async def main_async(args):
 
     if args.path:
         config.update(path=args.path)
+        config.update(database={**(config.get("database") or {}), "path": args.path})
+        config.update(storage={**(config.get("storage") or {}), "root": args.path})
 
     # 独立子命令：热榜 / 搜索 / 服务
     if args.hot_board is not None or args.search:
@@ -206,9 +208,9 @@ async def main_async(args):
     database = None
     if config.get("database"):
         db_config = config.get("database") if isinstance(config.get("database"), dict) else {}
-        database = Database(config=db_config)
+        database = Database(config={**db_config, "path": config.get("path")})
         await database.initialize()
-        display.print_success("Database initialized")
+        display.print_success("Local storage initialized")
 
     urls = config.get_links()
     display.print_info(f"Found {len(urls)} URL(s) to process")

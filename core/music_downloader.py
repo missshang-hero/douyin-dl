@@ -154,7 +154,7 @@ class MusicDownloader(BaseDownloader):
             ):
                 downloaded_files.append(json_path)
 
-        uploaded_files = await self._upload_downloaded_files(
+        local_files = await self._record_local_files(
             downloaded_files,
             save_dir=save_dir,
             author_sec_uid=extract_author_sec_uid(detail),
@@ -163,7 +163,7 @@ class MusicDownloader(BaseDownloader):
             title=title,
             publish_date=publish_date,
         )
-        oss_assets = self._build_oss_assets(uploaded_files)
+        local_assets = self._build_local_assets(local_files)
 
         if self.database:
             await self.database.add_aweme(
@@ -176,7 +176,7 @@ class MusicDownloader(BaseDownloader):
                     "create_time": None,
                     "file_path": str(save_dir),
                     "metadata": json.dumps(detail or {}, ensure_ascii=False),
-                    "oss_assets": oss_assets,
+                    "local_assets": local_assets,
                 },
                 author_sec_uid=extract_author_sec_uid(detail),
             )
@@ -193,8 +193,6 @@ class MusicDownloader(BaseDownloader):
                 "file_paths": [self._to_manifest_path(music_path)],
             },
         )
-        if uploaded_files and self.oss_uploader.cleanup_local:
-            self._cleanup_local_files(save_dir, downloaded_files)
         return True
 
     async def _get_music_detail(self, music_id: str) -> Optional[Dict[str, Any]]:

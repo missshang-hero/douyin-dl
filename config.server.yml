@@ -34,24 +34,14 @@ proxy: ""
 
 database:
   enabled: true
-  host: rm-bp15uii9a022msond5o.mysql.rds.aliyuncs.com
-  port: 3306
-  user: wealth_ai_wxapp
-  password: ""
-  database: baozhangshijie
-  charset: utf8mb4
-  pool_size: 5
+  path: /app/Downloaded/
 
-oss:
+storage:
   enabled: true
-  endpoint: oss-cn-hangzhou.aliyuncs.com
-  access_key_id: ""
-  access_key_secret: ""
-  bucket_name: s-aigc-video-assets
-  url_prefix: https://s-aigc-video-assets.oss-cn-hangzhou.aliyuncs.com
-  prefix: ""
-  channel: 抖音
-  cleanup_local: true
+  root: /app/Downloaded/
+  prefix: assets
+  channel: douyin
+  cleanup_local: false
 
 progress:
   quiet_logs: true

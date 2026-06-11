@@ -1,12 +1,11 @@
 # Storage Notes
 
-`storage/database.py` is an async MySQL wrapper for the BZSJ manager database.
+`storage/database.py` is an async JSON storage layer for local project files.
 
-It creates and writes only `douyin_*` tables:
+It writes records under `Downloaded/.local_store/` by default:
 
-- `douyin_author`
-- `douyin_aweme`
-- `douyin_download_history`
-
-Do not write Douyin download data into existing business tables such as
-`ai_video_resource`.
+- `assets.jsonl`
+- `download_history.jsonl`
+- `crawl_accounts.json`
+- `crawl_runs.json`
+- `transcript_jobs.jsonl`

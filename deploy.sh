@@ -9,7 +9,7 @@ HOST_DATA_DIR="/data/douyin-dl"
 PROJECT_DIR=$(cd "$(dirname "$0")" && pwd)
 
 ENV=${1:-"prod"}
-BRANCH=${DEPLOY_BRANCH:-"master"}
+BRANCH=${DEPLOY_BRANCH:-"main"}
 
 echo "=========================================="
 echo "  Deploy $APP_NAME"
@@ -23,12 +23,8 @@ echo ">>> [0/5] Check config..."
 cd "$PROJECT_DIR"
 
 if [ ! -f ".env" ]; then
-    echo "Missing .env at $PROJECT_DIR/.env"
-    echo "Create it from .env.example and fill at least:"
-    echo "  DB_PASSWORD=..."
-    echo "  OSS_ACCESS_KEY_ID=..."
-    echo "  OSS_ACCESS_KEY_SECRET=..."
-    exit 1
+    cp "$PROJECT_DIR/.env.example" "$PROJECT_DIR/.env"
+    echo "Initialized $PROJECT_DIR/.env"
 fi
 
 mkdir -p "$HOST_DATA_DIR/Downloaded" "$HOST_DATA_DIR/config"

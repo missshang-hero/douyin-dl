@@ -1,29 +1,26 @@
 # douyin-dl
 
-Douyin REST downloader for the BZSJ stack.
+Douyin local downloader with an optional FastAPI REST service.
 
 ## What it does
 
-- Accepts Douyin video/user URLs through FastAPI.
-- Downloads MP4 video, JPG cover, MP3 music/original audio, and JSON metadata.
+- Accepts Douyin video/user URLs through the CLI or FastAPI.
+- Downloads MP4 video, JPG cover, MP3 music/original audio, avatar images, and JSON metadata.
+- Stores all downloaded files and metadata inside the project download folder.
 - Uses Windows-side cookie capture, then hot-updates cookies through `/api/v1/cookies`.
-- Writes download records to the same MySQL database used by `bzsj-manager`.
-- Uses new `douyin_*` tables only; it does not write to existing business tables.
 
-## Database
+## Local Storage
 
-The service uses MySQL, not SQLite.
-
-Tables:
-
-- `douyin_author`
-- `douyin_aweme`
-- `douyin_download_history`
-
-Schema file:
+The default download folder is:
 
 ```text
-sql/douyin_tables.sql
+./Downloaded/
+```
+
+Download records and local asset indexes are saved under:
+
+```text
+./Downloaded/.local_store/
 ```
 
 ## Run Locally
@@ -32,16 +29,6 @@ sql/douyin_tables.sql
 uv venv .venv
 uv pip install --python .\.venv\Scripts\python.exe -r requirements.txt
 .\.venv\Scripts\python.exe run.py --serve --serve-host 127.0.0.1 --serve-port 8000 -c config.server.yml
-```
-
-Configure MySQL through `config.server.yml` or environment variables:
-
-```text
-DB_HOST
-DB_PORT
-DB_USER
-DB_PASSWORD
-DB_NAME
 ```
 
 ## API

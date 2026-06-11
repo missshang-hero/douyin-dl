@@ -34,23 +34,13 @@ proxy: ""
 
 database:
   enabled: true
-  host: 127.0.0.1
-  port: 3306
-  user: root
-  password: ""
-  database: ""
-  charset: utf8mb4
-  pool_size: 5
+  path: ./Downloaded/
 
-oss:
-  enabled: false
-  endpoint: ""
-  access_key_id: ""
-  access_key_secret: ""
-  bucket_name: ""
-  url_prefix: ""
-  prefix: ""
-  channel: 抖音
+storage:
+  enabled: true
+  root: ./Downloaded/
+  prefix: assets
+  channel: douyin
   cleanup_local: false
 
 progress:

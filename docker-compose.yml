@@ -7,20 +7,9 @@ services:
     ports:
       - "8000:8000"
     environment:
-      DB_HOST: rm-bp15uii9a022msond5o.mysql.rds.aliyuncs.com
-      DB_PORT: "3306"
-      DB_USER: wealth_ai_wxapp
-      DB_PASSWORD: "${DB_PASSWORD}"
-      DB_NAME: baozhangshijie
-      OSS_ENABLED: "true"
-      OSS_ENDPOINT: "${OSS_ENDPOINT}"
-      OSS_ACCESS_KEY_ID: "${OSS_ACCESS_KEY_ID}"
-      OSS_ACCESS_KEY_SECRET: "${OSS_ACCESS_KEY_SECRET}"
-      OSS_BUCKET_NAME: "${OSS_BUCKET_NAME:-s-aigc-video-assets}"
-      OSS_URL_PREFIX: "${OSS_URL_PREFIX:-https://s-aigc-video-assets.oss-cn-hangzhou.aliyuncs.com}"
-      OSS_PREFIX: "${OSS_PREFIX:-}"
-      OSS_CHANNEL: "${OSS_CHANNEL:-抖音}"
-      OSS_CLEANUP_LOCAL: "${OSS_CLEANUP_LOCAL:-true}"
+      LOCAL_STORAGE_ROOT: /app/Downloaded
+      LOCAL_STORAGE_PREFIX: "${LOCAL_STORAGE_PREFIX:-assets}"
+      LOCAL_STORAGE_CHANNEL: "${LOCAL_STORAGE_CHANNEL:-douyin}"
     volumes:
       - /data/douyin-dl/Downloaded:/app/Downloaded
       - /data/douyin-dl/config:/app/config

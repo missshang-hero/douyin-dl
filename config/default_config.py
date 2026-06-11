@@ -43,13 +43,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "proxy": "",
     "database": {
         "enabled": True,
-        "host": "127.0.0.1",
-        "port": 3306,
-        "user": "root",
-        "password": "",
-        "database": "",
-        "charset": "utf8mb4",
-        "pool_size": 5,
+        "path": "./Downloaded/",
     },
     "progress": {
         "quiet_logs": True,
@@ -63,7 +57,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "api_key_env": "OPENAI_API_KEY",
         "api_key": "",
         # When true (default), the desktop sidecar runs the source video
-        # through ffmpeg locally and uploads only the extracted mono mp3
+        # through ffmpeg locally and sends only the extracted mono mp3
         # to the transcription endpoint. Saves bandwidth and avoids the
         # OpenAI 25 MiB single-file ceiling. Set to false to fall back to
         # uploading the source video itself (legacy behaviour). The UI
@@ -78,6 +72,13 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "max_scrolls": 240,
         "idle_rounds": 8,
         "wait_timeout_seconds": 600,
+    },
+    "storage": {
+        "enabled": True,
+        "root": "./Downloaded/",
+        "prefix": "assets",
+        "channel": "douyin",
+        "cleanup_local": False,
     },
     # 下载完成通知（可选）。providers 支持 bark / telegram / webhook。
     "notifications": {

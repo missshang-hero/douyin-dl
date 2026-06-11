@@ -29,7 +29,7 @@ from config import ConfigLoader
 from control import QueueManager, RateLimiter, RetryHandler
 from core import DouyinAPIClient, DownloaderFactory, URLParser
 from server.jobs import JobManager
-from storage import Database, FileManager, OssUploader
+from storage import Database, FileManager, LocalAssetStorage
 from utils.logger import set_console_log_level, setup_logger
 from utils.validators import is_short_url, normalize_short_url
 
@@ -216,9 +216,10 @@ class _ServerDeps:
         self.rate_limiter = RateLimiter(max_per_second=float(config.get("rate_limit", 2) or 2))
         self.retry_handler = RetryHandler(max_retries=int(config.get("retry_times", 3) or 3))
         self.queue_manager = QueueManager(max_workers=int(config.get("thread", 5) or 5))
-        oss_cfg = config.get("oss") or {}
-        self.oss_config = oss_cfg if isinstance(oss_cfg, dict) else {}
-        self.oss_uploader = OssUploader(self.oss_config)
+        storage_cfg = config.get("storage") or config.get("oss") or {}
+        self.storage_config = storage_cfg if isinstance(storage_cfg, dict) else {}
+        self.storage_config.setdefault("root", config.get("path") or "./Downloaded/")
+        self.local_storage = LocalAssetStorage(self.storage_config)
         self.database: Database | None = None
 
     async def initialize(self) -> None:
@@ -230,7 +231,8 @@ class _ServerDeps:
         elif isinstance(database_cfg, dict):
             enabled = bool(database_cfg.get("enabled", True))
         if enabled:
-            self.database = Database(config=database_cfg if isinstance(database_cfg, dict) else {})
+            db_config = database_cfg if isinstance(database_cfg, dict) else {}
+            self.database = Database(config={**db_config, "path": self.config.get("path")})
             await self.database.initialize()
 
     async def close(self) -> None:
@@ -416,16 +418,16 @@ def _sha256_file(file_path: Path) -> str:
     return digest.hexdigest()
 
 
-def _build_import_oss_assets(uploaded_files: List[Any], role_by_path: Dict[str, str]) -> Dict[str, Any]:
+def _build_import_local_assets(saved_files: List[Any], role_by_path: Dict[str, str]) -> Dict[str, Any]:
     assets: Dict[str, Any] = {"files": []}
-    for item in uploaded_files or []:
+    for item in saved_files or []:
         local_path = Path(item.local_path)
         role = role_by_path.get(_path_key(local_path)) or item.role
         content_type, _ = mimetypes.guess_type(str(local_path))
         entry = {
             "role": role,
             "object_key": item.object_key,
-            "url": item.url,
+            "local_path": item.url,
             "file_name": local_path.name,
             "content_type": content_type or "",
             "file_size": local_path.stat().st_size if local_path.exists() else 0,
@@ -695,33 +697,31 @@ def build_app(config: ConfigLoader) -> FastAPI:
         if not paths:
             raise HTTPException(status_code=400, detail="files is required")
 
-        oss_config = deepcopy(deps.oss_config)
+        storage_config = deepcopy(deps.storage_config)
         if req.channel:
-            oss_config["channel"] = req.channel
+            storage_config["channel"] = req.channel
         elif platform == "bilibili":
-            oss_config["channel"] = "bilibili"
-        oss_uploader = OssUploader(oss_config)
+            storage_config["channel"] = "bilibili"
+        local_storage = LocalAssetStorage(storage_config)
         if req.channel:
-            oss_uploader.channel = req.channel
+            local_storage.channel = req.channel
         elif platform == "bilibili":
-            oss_uploader.channel = "bilibili"
-        if not oss_uploader.enabled:
-            raise HTTPException(status_code=503, detail="oss is disabled")
-        if not oss_uploader.configured():
-            raise HTTPException(status_code=503, detail="oss config is incomplete")
+            local_storage.channel = "bilibili"
+        if not local_storage.configured():
+            raise HTTPException(status_code=503, detail="local storage is disabled")
 
-        uploaded_files = await oss_uploader.upload_files(
+        saved_files = await local_storage.copy_files_to_store(
             paths,
             author_sec_uid=req.platform_author_sec_id or req.platform_author_id,
             author_name=req.author_name,
-            aweme_id=platform_asset_id,
+            asset_id=platform_asset_id,
             title=title,
             publish_date=_publish_date_label(req.publish_time),
         )
-        if not uploaded_files:
-            raise HTTPException(status_code=502, detail="no files uploaded")
+        if not saved_files:
+            raise HTTPException(status_code=502, detail="no files saved")
 
-        oss_assets = _build_import_oss_assets(uploaded_files, role_by_path)
+        local_assets = _build_import_local_assets(saved_files, role_by_path)
         metadata = dict(req.metadata or {})
         if req.source_url:
             metadata["source_url"] = req.source_url
@@ -737,12 +737,12 @@ def build_app(config: ConfigLoader) -> FastAPI:
                 "author_avatar_url": req.author_avatar_url or "",
                 "publish_time": req.publish_time,
                 "metadata": metadata,
-                "oss_assets": oss_assets,
-                "assets_bucket": oss_uploader.bucket_name,
+                "local_assets": local_assets,
+                "assets_bucket": "local",
             }
         )
 
-        cleanup_local = oss_uploader.cleanup_local if req.cleanup_local is None else bool(req.cleanup_local)
+        cleanup_local = False if req.cleanup_local is None else bool(req.cleanup_local)
         if cleanup_local:
             _cleanup_import_files(paths)
 
@@ -751,8 +751,8 @@ def build_app(config: ConfigLoader) -> FastAPI:
             "source_id": f"{platform}_{platform_asset_id}",
             "platform": platform,
             "platform_asset_id": platform_asset_id,
-            "uploaded_files": len(uploaded_files),
-            "oss_assets": oss_assets,
+            "saved_files": len(saved_files),
+            "local_assets": local_assets,
         }
 
     @app.get("/api/v1/crawl-accounts")

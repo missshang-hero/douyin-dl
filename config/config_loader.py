@@ -35,7 +35,8 @@ class ConfigLoader:
             config = self._merge_config(config, env_config)
             override_sources.append(env_config)
 
-        return self._normalize_mix_aliases(config, override_sources)
+        config = self._normalize_mix_aliases(config, override_sources)
+        return self._normalize_local_storage_paths(config, override_sources)
 
     def _merge_config(self, base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
         result = base.copy()
@@ -128,6 +129,23 @@ class ConfigLoader:
             section_config["mix"] = canonical_value
             section_config["allmix"] = canonical_value
 
+        return config
+
+    def _normalize_local_storage_paths(
+        self, config: Dict[str, Any], override_sources: List[Dict[str, Any]]
+    ) -> Dict[str, Any]:
+        download_path = config.get("path") or "./Downloaded/"
+        database_cfg = config.get("database")
+        if isinstance(database_cfg, dict) and not self._is_key_explicit_in_sources(
+            override_sources, "database", "path"
+        ):
+            database_cfg["path"] = download_path
+
+        storage_cfg = config.get("storage")
+        if isinstance(storage_cfg, dict) and not self._is_key_explicit_in_sources(
+            override_sources, "storage", "root"
+        ):
+            storage_cfg["root"] = download_path
         return config
 
     @staticmethod
